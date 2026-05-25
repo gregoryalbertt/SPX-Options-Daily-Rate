@@ -21,6 +21,23 @@ interface CheckResult {
   today: string;
   vix: { value: number; change: number } | null;
   es: { gapPct: number; prevClose: number } | null;
+  techScore: {
+    score: number;
+    status: CheckStatus;
+    rsi: number | null;
+    macd: { value: number; signal: number; histogram: number } | null;
+    sma: number | null;
+    price: number | null;
+    mas: { ema9: number | null; ema20: number | null; ema50: number | null; ema200: number | null };
+    bollinger: { upper: number; middle: number; lower: number; pctb: number } | null;
+    stochastic: { k: number; d: number } | null;
+    adx: number | null;
+    atr: number | null;
+    atrPercent: number | null;
+    supportResistance: { support: number; resistance: number } | null;
+    volume: number | null;
+    priceRange: { high52w: number; low52w: number; highRecent: number; lowRecent: number } | null;
+  } | null;
 }
 
 function getCountdown(): string {
@@ -51,11 +68,94 @@ export default function Home() {
   const [emailStatus, setEmailStatus] = useState('');
   const [schedulerActive, setSchedulerActive] = useState(false);
   const [toast, setToast] = useState('');
+  const [tooltips, setTooltips] = useState<Record<string, boolean>>({});
+
+  const toggleTooltip = (key: string) => {
+    setTooltips(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const helpText: Record<string, string> = {
+    rsi: 'Relative Strength Index (0-100). >70=Overbought (bearish), <30=Oversold (bullish). Helps identify exhaustion points.',
+    stochastic: 'Momentum oscillator (0-100). Shows where price closes relative to highs/lows. >80=OB, <20=OS. Good for divergences.',
+    macd: 'Moving Average Convergence Divergence. Compares 12 & 26 EMAs. Bullish when above signal line, confirms trends.',
+    adx: 'Average Directional Index (0-100). Measures trend strength. >40=Strong trend, 25-40=Moderate, <25=Weak/ranging.',
+    sma20: 'Simple 20-day moving average. Price above=uptrend, below=downtrend. Support/resistance level for short-term.',
+    ema: 'Exponential Moving Averages weight recent prices more. 9>20>50>200 alignment = strong uptrend confirmation.',
+    bollinger: 'Bollinger Bands measure volatility. %B shows price position: >80=near upper band (overbought), <20=near lower (oversold).',
+    atr: 'Average True Range. Measures volatility in points. Higher %=more volatility=wider price swings expected.',
+    support: 'Support: recent price floor where buying emerges. Resistance: ceiling where selling emerges. Based on 20-day range.',
+    range52: '52-week high/low shows annual extremes. Price near highs=potential resistance. Near lows=potential support.',
+    volume: 'Trading volume. High volume confirms price moves; low volume = weak moves. More reliable with volume confirmation.'
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
   };
+
+  const HelpIcon = ({ tooltipKey, text }: { tooltipKey: string; text: string }) => (
+    <div style={{ position: 'relative', display: 'inline-block' }}>
+      <button
+        onClick={() => toggleTooltip(tooltipKey)}
+        style={{
+          background: 'none',
+          border: 'none',
+          color: '#d1d5db',
+          cursor: 'pointer',
+          fontSize: 14,
+          padding: '0 4px',
+          marginLeft: 4,
+          verticalAlign: 'middle',
+          height: 20,
+          width: 20,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: '50%',
+          transition: 'all 0.2s',
+        }}
+        onMouseOver={(e) => (e.currentTarget.style.background = '#e5e7eb')}
+        onMouseOut={(e) => (e.currentTarget.style.background = 'none')}
+        title="Click for help"
+      >
+        ?
+      </button>
+      {tooltips[tooltipKey] && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '100%',
+            left: 0,
+            background: '#111',
+            color: '#fff',
+            padding: '8px 12px',
+            borderRadius: 6,
+            fontSize: 12,
+            whiteSpace: 'normal',
+            width: 200,
+            zIndex: 1000,
+            marginBottom: 8,
+            boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+            lineHeight: 1.4,
+          }}
+        >
+          {text}
+          <div
+            style={{
+              position: 'absolute',
+              top: '100%',
+              left: 12,
+              width: 0,
+              height: 0,
+              borderLeft: '6px solid transparent',
+              borderRight: '6px solid transparent',
+              borderTop: '6px solid #111',
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
 
   const runChecks = useCallback(async () => {
     setLoading(true);
@@ -209,7 +309,158 @@ export default function Home() {
             ))}
           </div>
 
-          {/* Checks list */}
+          {/* Technical Analysis Section */}
+          {data?.techScore && (
+            <div style={{ background: data.techScore.status === 'ok' ? '#f0fdf4' : data.techScore.status === 'warn' ? '#fffbeb' : '#fef2f2', borderRadius: 12, padding: '20px', marginBottom: 20, border: `2px solid ${data.techScore.status === 'ok' ? '#16a34a' : data.techScore.status === 'warn' ? '#d97706' : '#dc2626'}` }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Comprehensive Technical Analysis</div>
+                <div style={{ fontSize: 32, fontWeight: 700, color: data.techScore.status === 'ok' ? '#16a34a' : data.techScore.status === 'warn' ? '#d97706' : '#dc2626' }}>
+                  {data.techScore.score}
+                </div>
+                <div style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, padding: '6px 14px', borderRadius: 6, background: statusBg(data.techScore.status), color: statusColor(data.techScore.status) }}>
+                  {data.techScore.status === 'ok' ? 'BULLISH' : data.techScore.status === 'warn' ? 'NEUTRAL' : 'BEARISH'}
+                </div>
+              </div>
+
+              {/* Momentum Indicators */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, color: '#374151' }}>📊 Momentum Indicators</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 10 }}>
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      RSI(14) <HelpIcon tooltipKey="rsi" text={helpText.rsi} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: '#111' }}>{data.techScore.rsi ? data.techScore.rsi.toFixed(1) : '—'}</div>
+                    <div style={{ fontSize: 10, color: data.techScore.rsi ? (data.techScore.rsi > 70 ? '#dc2626' : data.techScore.rsi < 30 ? '#16a34a' : '#6b7280') : '#6b7280', marginTop: 3 }}>
+                      {data.techScore.rsi ? (data.techScore.rsi > 70 ? '↑ Overbought' : data.techScore.rsi < 30 ? '↓ Oversold' : '← Neutral') : 'N/A'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      Stochastic <HelpIcon tooltipKey="stochastic" text={helpText.stochastic} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: '#111' }}>{data.techScore.stochastic ? data.techScore.stochastic.k.toFixed(0) : '—'}</div>
+                    <div style={{ fontSize: 10, color: data.techScore.stochastic ? (data.techScore.stochastic.k > 80 ? '#dc2626' : data.techScore.stochastic.k < 20 ? '#16a34a' : '#6b7280') : '#6b7280', marginTop: 3 }}>
+                      {data.techScore.stochastic ? (data.techScore.stochastic.k > 80 ? 'Extreme OB' : data.techScore.stochastic.k < 20 ? 'Extreme OS' : 'Neutral') : 'N/A'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      MACD <HelpIcon tooltipKey="macd" text={helpText.macd} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: data.techScore.macd ? (data.techScore.macd.histogram > 0 ? '#16a34a' : '#dc2626') : '#111' }}>
+                      {data.techScore.macd ? (data.techScore.macd.histogram > 0 ? '📈' : '📉') : '—'}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#6b7280', marginTop: 3 }}>
+                      {data.techScore.macd ? (data.techScore.macd.histogram > 0 ? 'Bullish' : 'Bearish') : 'N/A'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      ADX <HelpIcon tooltipKey="adx" text={helpText.adx} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: '#111' }}>{data.techScore.adx ? data.techScore.adx.toFixed(0) : '—'}</div>
+                    <div style={{ fontSize: 10, color: data.techScore.adx ? (data.techScore.adx > 40 ? '#16a34a' : data.techScore.adx > 25 ? '#d97706' : '#6b7280') : '#6b7280', marginTop: 3 }}>
+                      {data.techScore.adx ? (data.techScore.adx > 40 ? 'Strong' : data.techScore.adx > 25 ? 'Moderate' : 'Weak') : 'N/A'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Trend Indicators */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, color: '#374151' }}>📈 Trend Analysis</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 10 }}>
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      Price vs SMA20 <HelpIcon tooltipKey="sma20" text={helpText.sma20} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: data.techScore.sma && data.techScore.price ? (data.techScore.price > data.techScore.sma ? '#16a34a' : '#dc2626') : '#111' }}>
+                      {data.techScore.sma && data.techScore.price ? (data.techScore.price > data.techScore.sma ? '↗️' : '↘️') : '—'}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#6b7280', marginTop: 3 }}>
+                      {data.techScore.sma && data.techScore.price ? `${((data.techScore.price - data.techScore.sma) / data.techScore.sma * 100).toFixed(1)}%` : 'N/A'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      EMA Alignment <HelpIcon tooltipKey="ema" text={helpText.ema} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: data.techScore.mas && data.techScore.mas.ema9 && data.techScore.mas.ema20 && (data.techScore.mas.ema9 > data.techScore.mas.ema20) ? '#16a34a' : '#dc2626' }}>
+                      {data.techScore.mas && data.techScore.mas.ema9 && data.techScore.mas.ema20 ? (data.techScore.mas.ema9 > data.techScore.mas.ema20 ? '↗️' : '↘️') : '—'}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#6b7280', marginTop: 3 }}>
+                      {data.techScore.mas && data.techScore.mas.ema9 && data.techScore.mas.ema20 ? (data.techScore.mas.ema9 > data.techScore.mas.ema20 ? '9>20>50' : '9<20<50') : 'N/A'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      Bollinger %B <HelpIcon tooltipKey="bollinger" text={helpText.bollinger} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: data.techScore.bollinger ? (data.techScore.bollinger.pctb > 80 ? '#dc2626' : data.techScore.bollinger.pctb < 20 ? '#16a34a' : '#6b7280') : '#111' }}>
+                      {data.techScore.bollinger ? data.techScore.bollinger.pctb.toFixed(0) : '—'}%
+                    </div>
+                    <div style={{ fontSize: 10, color: '#6b7280', marginTop: 3 }}>
+                      {data.techScore.bollinger ? (data.techScore.bollinger.pctb > 80 ? 'OB' : data.techScore.bollinger.pctb < 20 ? 'OS' : 'Mid') : 'N/A'}
+                    </div>
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 5, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      ATR Volatility <HelpIcon tooltipKey="atr" text={helpText.atr} />
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: '#111' }}>{data.techScore.atrPercent ? data.techScore.atrPercent.toFixed(2) : '—'}%</div>
+                    <div style={{ fontSize: 10, color: '#6b7280', marginTop: 3 }}>
+                      {data.techScore.atrPercent ? (data.techScore.atrPercent > 1.5 ? 'High' : data.techScore.atrPercent > 0.8 ? 'Mod' : 'Low') : 'N/A'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Support/Resistance & Price Range */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, color: '#374151' }}>💰 Price Levels & Range <HelpIcon tooltipKey="support" text={helpText.support} /> <HelpIcon tooltipKey="range52" text={helpText.range52} /></div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  {data.techScore.supportResistance && (
+                    <>
+                      <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px' }}>
+                        <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Resistance</div>
+                        <div style={{ fontSize: 16, fontWeight: 600, color: '#111' }}>{data.techScore.supportResistance.resistance.toFixed(0)}</div>
+                      </div>
+                      <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px' }}>
+                        <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 4 }}>Support</div>
+                        <div style={{ fontSize: 16, fontWeight: 600, color: '#111' }}>{data.techScore.supportResistance.support.toFixed(0)}</div>
+                      </div>
+                    </>
+                  )}
+                  {data.techScore.priceRange && (
+                    <>
+                      <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px' }}>
+                        <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 4 }}>52W High</div>
+                        <div style={{ fontSize: 16, fontWeight: 600, color: '#111' }}>{data.techScore.priceRange.high52w.toFixed(0)}</div>
+                      </div>
+                      <div style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 8, padding: '10px' }}>
+                        <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 4 }}>52W Low</div>
+                        <div style={{ fontSize: 16, fontWeight: 600, color: '#111' }}>{data.techScore.priceRange.low52w.toFixed(0)}</div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ marginTop: 14, padding: '12px', background: 'rgba(255,255,255,0.5)', borderRadius: 8, fontSize: 12, color: '#374151', lineHeight: 1.5 }}>
+                <strong>Score Interpretation:</strong> <br/>
+                65+ = Bullish (strong momentum + uptrend) | 45-64 = Neutral (mixed signals) | &lt;45 = Bearish (weak momentum)
+              </div>
+            </div>
+          )}
+
+
           <div style={{ fontSize: 12, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Parameter checks</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {(data?.checks ?? []).map((c, i) => (
